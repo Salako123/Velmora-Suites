@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14251f">
+  <meta name="description" content="Velmora Suites, Lagos — Where Luxury Feels Like Home. Discover refined rooms, thoughtful service and effortless reservations.">
+  <title>Velmora Suites | Where Luxury Feels Like Home</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="announcement">A refined stay in Lagos <span>•</span> Reservations now open</div>
+  <header class="site-header">
+    <a class="brand" href="#home" aria-label="Velmora Suites home">
+      <span class="brand-mark">V</span>
+      <span class="brand-copy"><strong>VELMORA</strong><small>SUITES</small></span>
+    </a>
+    <button class="menu-toggle" id="menuToggle" aria-label="Open navigation" aria-expanded="false">☰</button>
+    <nav class="nav" id="mainNav">
+      <a href="#home">Home</a><a href="#rooms">Suites</a><a href="#experience">Experience</a><a href="#about">Our Story</a><a href="#contact">Contact</a>
+      <a class="nav-cta" href="#booking">Reserve a stay</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero" id="home">
+      <div class="hero-image"></div>
+      <div class="hero-shade"></div>
+      <div class="hero-content wrap">
+        <p class="eyebrow light">LAGOS, NIGERIA · A NEW STANDARD OF STAY</p>
+        <h1>Where Luxury<br><em>Feels Like Home.</em></h1>
+        <p class="hero-intro">Thoughtfully considered spaces. Warm, attentive hospitality. A stay that feels effortlessly yours.</p>
+        <div class="hero-actions"><a class="button button-gold" href="#booking">Book your stay <span>↗</span></a><a class="text-link light-link" href="#rooms">Discover our suites <span>↓</span></a></div>
+      </div>
+      <div class="hero-caption">VELMORA SUITES <span>—</span> LAGOS</div>
+    </section>
+
+    <section class="booking-band" id="booking">
+      <div class="wrap">
+        <div class="booking-heading"><div><p class="eyebrow">YOUR STAY, YOUR WAY</p><h2>Begin your Velmora experience</h2></div><p class="booking-note">Check room availability or submit a reservation request. Your request remains pending until confirmed by the hotel team.</p></div>
+        <form id="bookingForm" class="booking-form">
+          <label>Check-in<input type="date" name="check_in" id="checkIn" required></label>
+          <label>Check-out<input type="date" name="check_out" id="checkOut" required></label>
+          <label>Guests<select name="guests" required><option value="1">1 guest</option><option value="2" selected>2 guests</option><option value="3">3 guests</option><option value="4">4 guests</option><option value="5">5 guests</option><option value="6">6 guests</option></select></label>
+          <label>Room preference<select name="room_type"><option value="Any available suite">Any available suite</option><option value="Deluxe Suite">Deluxe Suite</option><option value="Executive Suite">Executive Suite</option><option value="Presidential Suite">Presidential Suite</option></select></label>
+          <label>Your name<input type="text" name="guest_name" autocomplete="name" required placeholder="Full name"></label>
+          <label>Email address<input type="email" name="email" autocomplete="email" required placeholder="you@example.com"></label>
+          <label>Phone number<input type="tel" name="phone" autocomplete="tel" required placeholder="+234…"></label>
+          <div class="booking-actions"><button class="button button-gold" type="button" id="availabilityCheck">Check availability <span>⌕</span></button><button class="button button-dark" type="submit">Request reservation <span>→</span></button></div>
+        </form>
+        <div class="form-feedback" id="availabilityFeedback" role="status" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section class="section wrap" id="rooms">
+      <div class="section-top"><div><p class="eyebrow">REST, REFINED</p><h2>Suites designed<br><em>around you.</em></h2></div><p class="section-lead">Every detail is considered to bring together understated elegance, everyday comfort and the space to make yourself at home.</p></div>
+      <div class="room-grid">
+        <article class="room-card">
+          <div class="room-photo photo-deluxe"><span class="photo-label">01 / SIGNATURE COMFORT</span></div>
+          <div class="room-info"><div><h3>Deluxe Suite</h3><p>Beautifully appointed comfort for a restorative stay.</p></div><a href="#booking" class="round-link" aria-label="Book Deluxe Suite">↗</a></div>
+          <div class="room-meta"><span>King or twin configuration</span><span>Enquire for rates</span></div>
+        </article>
+        <article class="room-card">
+          <div class="room-photo photo-executive"><span class="photo-label">02 / ELEVATED LIVING</span></div>
+          <div class="room-info"><div><h3>Executive Suite</h3><p>Extra room to work, unwind and settle in.</p></div><a href="#booking" class="round-link" aria-label="Book Executive Suite">↗</a></div>
+          <div class="room-meta"><span>Separate lounge area</span><span>Enquire for rates</span></div>
+        </article>
+        <article class="room-card">
+          <div class="room-photo photo-presidential"><span class="photo-label">03 / THE EXCEPTIONAL</span></div>
+          <div class="room-info"><div><h3>Presidential Suite</h3><p>An expansive retreat for a truly special occasion.</p></div><a href="#booking" class="round-link" aria-label="Book Presidential Suite">↗</a></div>
+          <div class="room-meta"><span>Premium suite experience</span><span>Enquire for rates</span></div>
+        </article>
+      </div>
+      <p class="disclaimer">Room categories and imagery are illustrative placeholders pending confirmation of the hotel's actual inventory and facilities.</p>
+    </section>
+
+    <section class="experience" id="experience">
+      <div class="experience-image"></div>
+      <div class="experience-copy"><p class="eyebrow light">THE VELMORA DIFFERENCE</p><h2>Luxury is in<br><em>the feeling.</em></h2><p>From the welcome at the door to the quiet comfort of your suite, we believe the best hospitality is personal, considered and never complicated.</p><a class="text-link light-link" href="#about">Discover our approach <span>→</span></a></div>
+    </section>
+
+    <section class="values-section wrap" id="about">
+      <div class="values-intro"><p class="eyebrow">A MORE PERSONAL KIND OF LUXURY</p><h2>Considered in every detail.</h2><p>Velmora Suites is envisioned as a welcoming Lagos retreat where thoughtful design meets genuine hospitality. Our promise is simple: make every moment of your stay feel easy, comfortable and memorable.</p></div>
+      <div class="value-list">
+        <div class="value-item"><span>01</span><div><h3>Thoughtful comfort</h3><p>Spaces created to help you rest, recharge and feel at ease.</p></div></div>
+        <div class="value-item"><span>02</span><div><h3>Warm hospitality</h3><p>Attentive service shaped around each guest and each stay.</p></div></div>
+        <div class="value-item"><span>03</span><div><h3>Effortless experiences</h3><p>Clear communication and a simple path from enquiry to arrival.</p></div></div>
+      </div>
+    </section>
+
+    <section class="reservation-cta">
+      <div class="wrap cta-inner"><p class="eyebrow light">YOUR NEXT STAY STARTS HERE</p><h2>Make room for<br><em>something special.</em></h2><a class="button button-gold" href="#booking">Enquire or reserve <span>↗</span></a></div>
+    </section>
+
+    <section class="contact-section wrap" id="contact">
+      <div><p class="eyebrow">WE'RE HERE TO HELP</p><h2>Let’s plan<br><em>your stay.</em></h2><p class="section-lead">Have a question or a special request? Send our team a message and we’ll be happy to assist.</p></div>
+      <form id="contactForm" class="contact-form">
+        <div class="field-row"><label>Your name<input name="guest_name" autocomplete="name" required placeholder="Full name"></label><label>Email address<input type="email" name="guest_email" autocomplete="email" required placeholder="you@example.com"></label></div>
+        <label>Phone number<input name="guest_phone" autocomplete="tel" placeholder="+234"></label>
+        <label>Your message<textarea name="message" rows="4" required placeholder="How can we help?"></textarea></label>
+        <button class="button button-dark" type="submit">Send enquiry <span>→</span></button>
+        <div class="form-feedback" id="contactFeedback" role="status" aria-live="polite"></div>
+      </form>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-main">
+      <a class="brand footer-brand" href="#home"><span class="brand-mark">V</span><span class="brand-copy"><strong>VELMORA</strong><small>SUITES</small></span></a>
+      <p>Where Luxury Feels Like Home.</p>
+      <div class="footer-links"><a href="#rooms">Suites</a><a href="#booking">Reservations</a><a href="#contact">Contact</a></div>
+    </div>
+    <div class="wrap footer-bottom"><span>© <span id="year"></span> Velmora Suites. All rights reserved.</span><span>Lagos, Nigeria</span><span>Privacy · Guest care</span></div>
+  </footer>
+
+  <button class="chat-launcher" id="chatLauncher" aria-label="Open Velmora assistant"><span>✦</span><b>Ask Velmora</b></button>
+  <aside class="chat-panel" id="chatPanel" aria-label="Velmora guest assistant" aria-hidden="true">
+    <div class="chat-head"><div><strong>Velmora Guest Assistant</strong><small>How may we help with your stay?</small></div><button id="chatClose" aria-label="Close chat">×</button></div>
+    <div class="quick-actions">
+      <button data-action="hotel_information">Hotel information</button><button data-action="check_availability">Check availability</button><button data-action="make_booking">Make a booking</button><button data-action="talk_to_human">Talk to our team</button>
+    </div>
+    <div class="chat-messages" id="chatMessages"><div class="bot-message">Welcome to Velmora Suites. Choose an option above or send us a message.</div></div>
+    <form id="chatForm" class="chat-form"><input id="chatInput" placeholder="Type your message…" autocomplete="off" aria-label="Your message"><button type="submit" aria-label="Send message">↑</button></form>
+    <p class="chat-disclaimer">Please do not send card details or sensitive payment information.</p>
+  </aside>
+  <script src="app.js"></script>
+</body>
+</html>
