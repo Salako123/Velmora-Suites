@@ -23,6 +23,8 @@ async function postToHotel(payload, feedbackEl){
   try{
     const response=await fetch(WEBHOOK_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
     const raw=await response.text(); let data={}; try{data=raw?JSON.parse(raw):{}}catch{data={reply:raw};}
+    // n8n may return the response item as a one-element array. Normalize both shapes.
+    if(Array.isArray(data)) data=data[0]||{};
     if(!response.ok) throw new Error(data.message||data.error||`Request failed (${response.status})`);
     const reply=data.reply||data.message||data.response||data.text||"Your request has reached the hotel system.";
     showFeedback(feedbackEl,reply,true); return data;
@@ -62,7 +64,7 @@ function renderRoomCatalog(data){
     const meta=document.createElement("div"); meta.className="room-meta";
     const capacity=document.createElement("span"); capacity.textContent="Up to "+Number(room.max_capacity||0)+" guests";
     const count=document.createElement("span"); count.textContent=Number(room.room_count||0)+" demonstration rooms";
-    const rate=document.createElement("span"); rate.textContent=formatNaira(room.starting_rate)+" / night";
+    const rate=document.createElement("span"); rate.textContent=formatNaira(room.starting_price ?? room.starting_rate)+" / night";
     meta.append(capacity,count,rate);
     card.append(photo,info,meta);
     grid.append(card);
