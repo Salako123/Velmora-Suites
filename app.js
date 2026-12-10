@@ -28,6 +28,54 @@ async function postToHotel(payload, feedbackEl){
     showFeedback(feedbackEl,reply,true); return data;
   }catch(err){showFeedback(feedbackEl,"We couldn't connect to the reservation service. Please try again shortly or contact the hotel team.");return null;}
 }
+
+function formatNaira(value){
+  const n=Number(value);
+  return Number.isFinite(n)&&n>0 ? "₦"+new Intl.NumberFormat("en-NG",{maximumFractionDigits:0}).format(n) : "Rate on request";
+}
+function renderRoomCatalog(data){
+  const grid=$("#roomGrid"), status=$("#roomCatalogStatus"), select=document.querySelector('#bookingForm select[name="room_type"]');
+  const types=Array.isArray(data.room_types)?data.room_types:[];
+  grid.replaceChildren();
+  if(!types.length){
+    status.textContent="Our room catalogue is temporarily unavailable. Please contact the hotel team.";
+    return;
+  }
+  const options=[new Option("Any available suite","Any available suite")];
+  types.forEach((room,i)=>{
+    const name=String(room.room_type||"Suite");
+    options.push(new Option(name,name));
+    const slug=name.toLowerCase();
+    const photoClass=slug.includes("presidential")?"photo-presidential":slug.includes("executive")?"photo-executive":"photo-deluxe";
+    const card=document.createElement("article"); card.className="room-card";
+    const photo=document.createElement("div"); photo.className="room-photo "+photoClass;
+    const photoLabel=document.createElement("span"); photoLabel.className="photo-label";
+    photoLabel.textContent=String(i+1).padStart(2,"0")+" / "+name.toUpperCase();
+    photo.append(photoLabel);
+    const info=document.createElement("div"); info.className="room-info";
+    const copy=document.createElement("div");
+    const heading=document.createElement("h3"); heading.textContent=name;
+    const desc=document.createElement("p"); desc.textContent="A thoughtfully appointed suite for a comfortable stay.";
+    copy.append(heading,desc);
+    const link=document.createElement("a"); link.href="#booking"; link.className="round-link"; link.setAttribute("aria-label","Book "+name); link.textContent="↗";
+    info.append(copy,link);
+    const meta=document.createElement("div"); meta.className="room-meta";
+    const capacity=document.createElement("span"); capacity.textContent="Up to "+Number(room.max_capacity||0)+" guests";
+    const count=document.createElement("span"); count.textContent=Number(room.room_count||0)+" demonstration rooms";
+    const rate=document.createElement("span"); rate.textContent=formatNaira(room.starting_rate)+" / night";
+    meta.append(capacity,count,rate);
+    card.append(photo,info,meta);
+    grid.append(card);
+  });
+  select.replaceChildren(...options);
+  status.textContent="Room catalogue loaded from the live inventory source.";
+}
+async function loadRoomCatalog(){
+  const status=$("#roomCatalogStatus");
+  const result=await postToHotel({channel:"website",action:"ROOM_CATALOG",message:"Load the current room catalogue."},status);
+  if(result) renderRoomCatalog(result);
+}
+
 function bookingPayload(action){
   const f=new FormData($("#bookingForm"));
   return {channel:"website",action,message:action==="AVAILABILITY"?"Please check available rooms for my selected dates and guest count.":"I would like to request a room reservation.",check_in:f.get("check_in"),check_out:f.get("check_out"),number_of_guests:Number(f.get("guests")),room_type:f.get("room_type"),guest_name:String(f.get("guest_name")||"").trim(),email:String(f.get("email")||"").trim().toLowerCase(),phone:String(f.get("phone")||"").trim(),request_id:"WEB-"+(crypto.randomUUID?crypto.randomUUID():Date.now())};
@@ -53,3 +101,6 @@ document.querySelectorAll(".quick-actions button").forEach(btn=>btn.addEventList
  const v=actions[a];if(v)sendChat(v.message,v.action);
 }));
 $("#chatForm").addEventListener("submit",e=>{e.preventDefault();const i=$("#chatInput"),m=i.value.trim();if(!m)return;i.value="";sendChat(m,"FREE_TEXT");});
+
+// Load room categories and rates from the existing Google Sheets inventory via n8n.
+loadRoomCatalog();
