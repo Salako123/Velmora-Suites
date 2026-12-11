@@ -97,9 +97,20 @@ async function sendChat(message,action="FREE_TEXT"){
  try{const res=await fetch(WEBHOOK_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({channel:"website",action,message,chatId,request_id:chatId})});const raw=await res.text();let data={};try{data=raw?JSON.parse(raw):{}}catch{data={reply:raw};}if(!res.ok)throw new Error("Request failed");wait.textContent=data.reply||data.message||"Thank you. Your message has been received.";}catch{wait.textContent="We couldn't connect just now. Please use the reservation or enquiry form, or try again shortly.";}$("#chatMessages").scrollTop=$("#chatMessages").scrollHeight;
 }
 document.querySelectorAll(".quick-actions button").forEach(btn=>btn.addEventListener("click",()=>{
- const a=btn.dataset.action;openChat();
+ const a=btn.dataset.action;
+ // Human handoff uses the existing contact form, which collects the guest's
+ // name, email, phone and message and sends them through the tested n8n route.
+ // This avoids creating anonymous chatbot escalations or consuming an AI call.
+ if(a==="talk_to_human"){
+   closeChat();
+   showFeedback($("#contactFeedback"),"Please complete this form and our hotel team will contact you.",true);
+   $("#contact").scrollIntoView({behavior:"smooth",block:"start"});
+   $("#contactForm [name=\"guest_name\"]").focus({preventScroll:true});
+   return;
+ }
+ openChat();
  if(a==="check_availability"||a==="make_booking"){$("#booking").scrollIntoView({behavior:"smooth"});addChatMessage(a==="check_availability"?"Please enter your dates and guest count in the booking section to check live availability.":"Please complete the reservation form with your contact details and stay dates. Your request will be sent to the hotel for confirmation.");return;}
- const actions={hotel_information:{action:"HOTEL_INFO",message:"Please share the approved hotel information, facilities, check-in and check-out details."},talk_to_human:{action:"HUMAN_ESCALATION",message:"I would like to speak to a member of the hotel team."}};
+ const actions={hotel_information:{action:"HOTEL_INFO",message:"Please share the approved hotel information, facilities, check-in and check-out details."}};
  const v=actions[a];if(v)sendChat(v.message,v.action);
 }));
 $("#chatForm").addEventListener("submit",e=>{e.preventDefault();const i=$("#chatInput"),m=i.value.trim();if(!m)return;i.value="";sendChat(m,"FREE_TEXT");});
