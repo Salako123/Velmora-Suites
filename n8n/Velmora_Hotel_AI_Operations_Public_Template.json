@@ -1,0 +1,1859 @@
+{
+  "name": "Velmora Suites - Hotel AI Operations (Public Template)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "hotel-ai-operations",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "name": "Hotel Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -2640,
+        1328
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $json.body ?? $json;\nconst s = v => String(v ?? '').trim();\nlet action = s(b.action || b.option || 'FREE_TEXT').toUpperCase().replace(/[ -]+/g, '_');\nconst requestedAction = action;\nconst aliases = {\n  BOOK:'NEW_BOOKING', CREATE_BOOKING:'NEW_BOOKING', MAKE_BOOKING:'NEW_BOOKING', MAKE_A_BOOKING:'NEW_BOOKING',\n  CHECK_AVAILABILITY:'AVAILABILITY', LOOKUP_BOOKING:'MY_BOOKING', LOOK_UP_BOOKING:'MY_BOOKING',\n  HOTEL_INFORMATION:'HOTEL_INFO', TALK_TO_HUMAN:'HUMAN_ESCALATION', HUMAN:'HUMAN_ESCALATION',\n  CONTACT_STAFF:'HUMAN_ESCALATION', PAYMENT:'PAYMENT_STATUS', MODIFY_BOOKING:'HUMAN_ESCALATION', CHANGE_BOOKING:'HUMAN_ESCALATION', CANCEL_BOOKING:'HUMAN_ESCALATION'\n};\naction = aliases[action] || action;\nconst ci=s(b.check_in || b.checkIn), co=s(b.check_out || b.checkOut);\nconst guests=Number(b.number_of_guests ?? b.guests ?? 1);\nconst validDate = v => /^\\d{4}-\\d{2}-\\d{2}$/.test(v) && !Number.isNaN(Date.parse(v+'T00:00:00Z')) && new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;\nconst email=s(b.email).toLowerCase(), phone=s(b.phone);\nconst errors=[];\nif (!['AVAILABILITY','NEW_BOOKING','HOTEL_INFO','MY_BOOKING','PAYMENT_STATUS','HUMAN_ESCALATION','ROOM_CATALOG','FREE_TEXT'].includes(action)) errors.push('Unsupported action. Choose AVAILABILITY, NEW_BOOKING, HOTEL_INFO, MY_BOOKING, PAYMENT_STATUS, HUMAN_ESCALATION or ROOM_CATALOG.');\nif (['AVAILABILITY','NEW_BOOKING'].includes(action)) {\n  if (!validDate(ci) || !validDate(co)) errors.push('Use valid check_in and check_out dates in YYYY-MM-DD format.');\n  else if (co <= ci) errors.push('check_out must be later than check_in.');\n  if (!Number.isInteger(guests) || guests < 1 || guests > 20) errors.push('number_of_guests must be an integer from 1 to 20.');\n}\nif (action==='NEW_BOOKING' && (!s(b.guest_name || b.name) || (!email && !phone))) errors.push('A booking requires guest_name and at least one of email or phone.');\nif (['MY_BOOKING','PAYMENT_STATUS'].includes(action) && (!s(b.reservation_id || b.booking_id) || (!email && !phone))) errors.push('For privacy, provide your reservation_id and the email address or phone number used for the booking.');\nreturn [{json:{...b, action, check_in:ci, check_out:co, number_of_guests:guests, room_type:s(b.room_type || b.requested_room_type || 'Any available suite'), email, guest_name:s(b.guest_name || b.name), phone, reservation_id:s(b.reservation_id || b.booking_id), message:s(b.message || b.text || (['MODIFY_BOOKING','CHANGE_BOOKING'].includes(requestedAction)?'Guest requests a booking modification; staff verification and approval required.':requestedAction==='CANCEL_BOOKING'?'Guest requests booking cancellation; staff verification and approval required.':'')), errors, request_id:s(b.request_id) || 'REQ-'+Date.now(), session_id:s(b.session_id), session_created_at:s(b.session_created_at), channel:s(b.channel || 'WEB')}}];"
+      },
+      "name": "Normalize and Validate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2416,
+        1328
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{$json.errors.length}}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Valid Request?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -2192,
+        1328
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{$json.action}}",
+                    "rightValue": "AVAILABILITY",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "ddbff30d-c433-49a2-a1f7-3cb554765247"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "AVAILABILITY"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{$json.action}}",
+                    "rightValue": "NEW_BOOKING",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "b1bef8dc-9047-4aff-b403-f68258006f36"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "NEW_BOOKING"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{$json.action}}",
+                    "rightValue": "HOTEL_INFO",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "c7960b4d-43dc-4dad-9153-7ffa820af2d8"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "HOTEL_INFO"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{$json.action}}",
+                    "rightValue": "MY_BOOKING",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "acfedc66-2c68-405f-914f-ff2d56f42c12"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "MY_BOOKING"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{$json.action}}",
+                    "rightValue": "PAYMENT_STATUS",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "6f0701de-2baf-4419-bf0a-9bf2b6d23806"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "PAYMENT_STATUS"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{$json.action}}",
+                    "rightValue": "HUMAN_ESCALATION",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "a91e3e52-a169-4015-85b5-d4d2dee76f13"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "HUMAN_ESCALATION"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "id": "fc84390d-69fa-4c3b-9dc7-d504e736c0db",
+                    "leftValue": "={{ $json.action}}",
+                    "rightValue": "ROOM_CATALOG",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "ROOM_CATALOG"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "name": "Quick Option Router",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        -1968,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_YOUR_GOOGLE_SHEETS_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "RESERVATIONS",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "name": "Read Reservations for Availability",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -1744,
+        -32
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_YOUR_GOOGLE_SHEETS_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "ROOMS",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "name": "Read Rooms for Availability",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -1744,
+        320
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "mode": "append"
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        -1296,
+        160
+      ],
+      "name": "Join Availability Room Inventory"
+    },
+    {
+      "parameters": {
+        "mode": "append"
+      },
+      "name": "Join Availability Data",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        -1520,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const req=$('Normalize and Validate').first().json;\nconst rows=$input.all().map(x=>x.json);\nconst rooms=rows.filter(x=>x.room_id && String(x.active).toLowerCase()!=='false' && String(x.status||'AVAILABLE').toUpperCase()==='AVAILABLE');\nconst bookings=rows.filter(x=>x.reservation_id && !['CANCELLED','REJECTED','COMPLETED'].includes(String(x.booking_status||'').toUpperCase()));\nconst overlaps=(a,b,c,d)=>a<d && c<b;\nconst wanted=String(req.room_type||'Any available suite').toLowerCase();\nconst found=rooms.filter(r=>Number(r.capacity||0)>=req.number_of_guests && (wanted==='any available suite'||wanted==='any'||String(r.room_type||'').toLowerCase()===wanted) && !bookings.some(b=>String(b.room_id)===String(r.room_id)&&overlaps(req.check_in,req.check_out,String(b.check_in),String(b.check_out))));\nreturn [{json:{...req,available:found.length>0,reply:found.length?'Matching room options are available for those dates: '+found.map(r=>`${r.room_type||'Suite'} / Room ${r.room_number||r.room_id}`).join('; ')+'. This is an availability result only; no room has been reserved. Please submit a booking request for staff confirmation.':'No matching room is available for those dates, room type and guest count. No reservation has been made.'}}];"
+      },
+      "name": "Check Room Availability",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1296,
+        -160
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_YOUR_GOOGLE_SHEETS_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "ROOMS",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "name": "Read Rooms for Booking",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -1744,
+        160
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_YOUR_GOOGLE_SHEETS_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "RESERVATIONS",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "name": "Read Reservations for Booking",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -1744,
+        352
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {},
+      "name": "Join Booking Data",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        -1520,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const req=$('Normalize and Validate').first().json;\nconst rows=$input.all().map(x=>x.json);\nconst prior=rows.find(x=>x.reservation_id && String(x.idempotency_key||'')===String(req.request_id));\nif(prior) return [{json:{...req,reservation_id:prior.reservation_id,already_exists:true,booking_created:false,reply:`This request was already received. Reservation request ${prior.reservation_id} remains ${prior.booking_status||'PENDING_CONFIRMATION'}. No duplicate was created.`}}];\nconst rooms=rows.filter(x=>x.room_id && String(x.active).toLowerCase()!=='false' && String(x.status||'AVAILABLE').toUpperCase()==='AVAILABLE');\nconst bookings=rows.filter(x=>x.reservation_id && !['CANCELLED','REJECTED','COMPLETED'].includes(String(x.booking_status||'').toUpperCase()));\nconst overlaps=(a,b,c,d)=>a<d && c<b;\nconst wanted=String(req.room_type||'Any available suite').toLowerCase();\nconst room=rooms.find(x=>Number(x.capacity||0)>=req.number_of_guests && (wanted==='any available suite'||wanted==='any'||String(x.room_type||'').toLowerCase()===wanted) && !bookings.some(b=>String(b.room_id)===String(x.room_id)&&overlaps(req.check_in,req.check_out,String(b.check_in),String(b.check_out))));\nif(!room) return [{json:{...req,booking_created:false,reply:'No matching room is available. No booking record was created. Please try different dates, room type or guest count.'}}];\nconst nights=(Date.parse(req.check_out+'T00:00:00Z')-Date.parse(req.check_in+'T00:00:00Z'))/86400000;\nconst reservationId='HTL-'+Date.now()+'-'+Math.random().toString(36).slice(2,7).toUpperCase();\nconst rate=Number(room.price_per_night);\nconst total=Number.isFinite(rate)&&rate>0?nights*rate:'';\nreturn [{json:{reservation_id:reservationId,guest_id:'G-'+Date.now(),guest_name:req.guest_name,email:req.email,phone:req.phone,room_id:room.room_id,room_type:room.room_type,check_in:req.check_in,check_out:req.check_out,number_of_guests:req.number_of_guests,nights,total_amount:total,payment_status:'UNPAID',booking_status:'PENDING_CONFIRMATION',source:req.channel,confirmation_sent:false,reminder_sent:false,created_at:new Date().toISOString(),updated_at:new Date().toISOString(),idempotency_key:req.request_id,booking_created:true,request_id:req.request_id,reply:`Your booking request ${reservationId} has been received and is PENDING_CONFIRMATION. The hotel team must verify the details and confirm the reservation and applicable rate. This is not a confirmed reservation or payment receipt.`}}];"
+      },
+      "name": "Validate and Create Booking Record",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1296,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_YOUR_GOOGLE_SHEETS_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "RESERVATIONS",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "reservation_id": "={{ $('Validate and Create Booking Record').first().json.reservation_id }}",
+            "guest_id": "={{ $('Validate and Create Booking Record').first().json.guest_id }}",
+            "guest_name": "={{ $('Validate and Create Booking Record').first().json.guest_name }}",
+            "email": "={{ $('Validate and Create Booking Record').first().json.email }}",
+            "phone": "={{ $('Validate and Create Booking Record').first().json.phone }}",
+            "room_id": "={{ $('Validate and Create Booking Record').first().json.room_id }}",
+            "room_type": "={{ $('Validate and Create Booking Record').first().json.room_type }}",
+            "check_in": "={{ $('Validate and Create Booking Record').first().json.check_in }}",
+            "check_out": "={{ $('Validate and Create Booking Record').first().json.check_out }}",
+            "number_of_guests": "={{ $('Validate and Create Booking Record').first().json.number_of_guests }}",
+            "nights": "={{ $('Validate and Create Booking Record').first().json.nights }}",
+            "total_amount": "={{ $('Validate and Create Booking Record').first().json.total_amount }}",
+            "payment_status": "={{ $('Validate and Create Booking Record').first().json.payment_status }}",
+            "booking_status": "={{ $('Validate and Create Booking Record').first().json.booking_status }}",
+            "source": "={{ $('Validate and Create Booking Record').first().json.source }}",
+            "confirmation_sent": "={{ $('Validate and Create Booking Record').first().json.confirmation_sent }}",
+            "reminder_sent": "={{ $('Validate and Create Booking Record').first().json.reminder_sent }}",
+            "created_at": "={{ $('Validate and Create Booking Record').first().json.created_at }}",
+            "updated_at": "={{ $('Validate and Create Booking Record').first().json.updated_at }}",
+            "idempotency_key": "={{ $('Validate and Create Booking Record').first().json.idempotency_key }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "reservation_id",
+              "displayName": "reservation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "guest_id",
+              "displayName": "guest_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "guest_name",
+              "displayName": "guest_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "room_id",
+              "displayName": "room_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "room_type",
+              "displayName": "room_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "check_in",
+              "displayName": "check_in",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "check_out",
+              "displayName": "check_out",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "number_of_guests",
+              "displayName": "number_of_guests",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "nights",
+              "displayName": "nights",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "total_amount",
+              "displayName": "total_amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "payment_status",
+              "displayName": "payment_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "booking_status",
+              "displayName": "booking_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "confirmation_sent",
+              "displayName": "confirmation_sent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "reminder_sent",
+              "displayName": "reminder_sent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "idempotency_key",
+              "displayName": "idempotency_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Append Booking to Reservations",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -784,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_YOUR_GOOGLE_SHEETS_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "HOTEL_KNOWLEDGE",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "name": "Read Hotel Knowledge",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -784,
+        896
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const req=$('Normalize and Validate').first().json;\nconst rows=$input.all().map(x=>x.json).filter(x=>String(x.active).toLowerCase()!=='false' && String(x.answer||'').trim() && !/replace this demo answer|insert .* here|todo|placeholder/i.test(String(x.answer)));\nconst terms=(req.message||'').toLowerCase();\nconst words=terms.split(/\\W+/).filter(w=>w.length>2);\nconst scored=rows.map(row=>{const hay=[row.category,row.question,row.answer].join(' ').toLowerCase();const score=words.reduce((n,w)=>n+(hay.includes(w)?1:0),0);return {row,score};}).filter(x=>x.score>0).sort((a,b)=>b.score-a.score);\nreturn [{json:{...req,reply:scored.length?scored.slice(0,3).map(x=>x.row.answer).filter(Boolean).join('\\n\\n'):'I do not have a verified answer for that question yet. Please contact the front desk or ask for a staff member.'}}];"
+      },
+      "name": "Answer Hotel Information",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -496,
+        896
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_YOUR_GOOGLE_SHEETS_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "RESERVATIONS",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "name": "Read Reservations for Lookup",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -784,
+        512
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const r=$('Normalize and Validate').first().json, rows=$input.all().map(x=>x.json);\nconst found=rows.filter(x=>String(x.reservation_id||'')===String(r.reservation_id) && ((r.email && String(x.email||'').toLowerCase()===r.email) || (r.phone && String(x.phone||'')===r.phone)));\nreturn [{json:{...r,reply:found.length?found.map(x=>`${x.reservation_id}: ${x.booking_status}, ${x.check_in} to ${x.check_out}. Contact the front desk for changes or cancellation.`).join('\\n'):'We could not verify that reservation. Check the reservation ID and the email or phone used when booking, or contact the front desk.'}}];"
+      },
+      "name": "Look Up Reservation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -496,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_YOUR_GOOGLE_SHEETS_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "PAYMENTS",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "name": "Read Payment Records",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -1744,
+        1040
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const r=$('Normalize and Validate').first().json;\nconst rows=$input.all().map(x=>x.json);\nconst reservations=rows.filter(x=>x.reservation_id && (x.email || x.phone));\nconst payments=rows.filter(x=>x.payment_id || x.amount_due!==undefined || x.amount_paid!==undefined || x.balance_due!==undefined);\nconst verified=reservations.find(x=>String(x.reservation_id||'')===String(r.reservation_id) && ((r.email && String(x.email||'').toLowerCase()===r.email) || (r.phone && String(x.phone||'')===r.phone)));\nif(!verified) return [{json:{...r,reply:'We could not verify the reservation using the reservation ID and matching contact details. Please contact the front desk. No payment information has been disclosed.'}}];\nconst matching=payments.filter(x=>String(x.reservation_id||'')===String(r.reservation_id));\nif(!matching.length) return [{json:{...r,reply:`Reservation ${r.reservation_id} was verified, but no payment record is currently available. Please contact the front desk for payment assistance.`}}];\nreturn [{json:{...r,reply:matching.map(x=>`Recorded payment status: ${x.payment_status||'PENDING VERIFICATION'}; amount due: ${x.amount_due??'not listed'}; amount paid: ${x.amount_paid??'not listed'}; balance: ${x.balance_due??'not listed'}. This reflects hotel records and is not a payment receipt.`).join('\\n')}}];"
+      },
+      "name": "Return Payment Status",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1296,
+        1040
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const r=$('Normalize and Validate').first().json;\nreturn [{json:{escalation_id:'ESC-'+Date.now(),conversation_id:r.conversation_id||'',reservation_id:r.reservation_id||'',guest_name:r.guest_name||'Guest',email:r.email||'',phone:r.phone||'',reason:r.message||'Human assistance requested',priority:'NORMAL',status:'OPEN',assigned_to:'Front Desk',created_at:new Date().toISOString(),resolved_at:'',resolution_notes:'',reply:'Your request has been logged for the front desk. A staff member will follow up using the contact details provided.'}}];"
+      },
+      "name": "Prepare Staff Escalation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1072,
+        1680
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_YOUR_GOOGLE_SHEETS_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "ESCALATIONS",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "escalation_id": "={{ $('Prepare Staff Escalation').first().json.escalation_id }}",
+            "conversation_id": "={{ $('Prepare Staff Escalation').first().json.conversation_id }}",
+            "reservation_id": "={{ $('Prepare Staff Escalation').first().json.reservation_id }}",
+            "guest_name": "={{ $('Prepare Staff Escalation').first().json.guest_name }}",
+            "reason": "={{ $('Prepare Staff Escalation').first().json.reason }}",
+            "priority": "={{ $('Prepare Staff Escalation').first().json.priority }}",
+            "status": "={{ $('Prepare Staff Escalation').first().json.status }}",
+            "assigned_to": "={{ $('Prepare Staff Escalation').first().json.assigned_to }}",
+            "created_at": "={{ $('Prepare Staff Escalation').first().json.created_at }}",
+            "resolved_at": "={{ $('Prepare Staff Escalation').first().json.resolved_at }}",
+            "resolution_notes": "={{ $('Prepare Staff Escalation').first().json.resolution_notes }}",
+            "email": "={{ $('Prepare Staff Escalation').first().json.email }}",
+            "phone": "={{ $('Prepare Staff Escalation').first().json.phone }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "escalation_id",
+              "displayName": "escalation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "conversation_id",
+              "displayName": "conversation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "reservation_id",
+              "displayName": "reservation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "guest_name",
+              "displayName": "guest_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "reason",
+              "displayName": "reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "priority",
+              "displayName": "priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "assigned_to",
+              "displayName": "assigned_to",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "resolved_at",
+              "displayName": "resolved_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "resolution_notes",
+              "displayName": "resolution_notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Log Staff Escalation",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -784,
+        1680
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const r=$('Normalize and Validate').first().json;return [{json:{...r,reply:r.errors.join(' ')}}];"
+      },
+      "name": "Return Validation Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -496,
+        1968
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ JSON.stringify({\n  success: $json.success ?? !$json.errors?.length,\n  request_id: $json.request_id || '',\n  reservation_id: $json.reservation_id || '',\n  reply: $json.reply || 'Request processed.',\n  room_count: $json.room_count ?? 0,\n  room_types: $json.room_types || []\n}) }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "name": "Webhook Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        -272,
+        928
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "name": "Daily Reminder Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -2640,
+        2192
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_YOUR_GOOGLE_SHEETS_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "RESERVATIONS",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "name": "Read Reservations for Daily Reminders",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -2416,
+        2192
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows=$input.all().map(x=>x.json);\nreturn rows.filter(r=>r.reservation_id && r.email && String(r.reminder_due).toLowerCase()==='true' && String(r.reminder_sent).toLowerCase()!=='true' && !['PAID','CANCELLED','COMPLETED'].includes(String(r.payment_status||'').toUpperCase()) && !['CANCELLED','COMPLETED'].includes(String(r.booking_status||'').toUpperCase())).map(r=>({json:{email:r.email,email_subject:'Velmora Suites — payment follow-up',email_body:`Dear ${r.guest_name||'Guest'}, our records show that payment for reservation ${r.reservation_id} is still awaiting verification. If you have already paid, please contact the hotel with your payment reference. This message is not a payment receipt.`}}));"
+      },
+      "name": "Filter Unpaid Booking Reminders",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2192,
+        2192
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{$json.email}}",
+        "subject": "={{$json.email_subject}}",
+        "emailType": "text",
+        "message": "={{$json.email_body}}",
+        "options": {}
+      },
+      "name": "Send Daily Payment Reminder",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        -1968,
+        2192
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const r=$('Validate and Create Booking Record').first().json; return [{json:{request_id:r.request_id||r.idempotency_key||'',reservation_id:r.reservation_id||'',reply:r.reply||'Booking request could not be completed.'}}];"
+      },
+      "name": "Booking Result Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -496,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const r=$('Prepare Staff Escalation').first().json; return [{json:{reply:r.reply}}];"
+      },
+      "name": "Escalation Result Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -496,
+        1680
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{$json.booking_created === true}}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Booking Record Created?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -1072,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_YOUR_GOOGLE_SHEETS_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "RESERVATIONS",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "name": "Read Reservations for Payment Verification",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -1744,
+        1824
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {},
+      "name": "Join Payment Verification Data",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        -1520,
+        1040
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_YOUR_GOOGLE_SHEETS_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "HOTEL_KNOWLEDGE",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "name": "Read Hotel Knowledge for AI",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -1296,
+        1296
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const req=$('Normalize and Validate').first().json;\nconst rows=$input.all().map(x=>x.json);\nconst usable=rows.filter(r=>String(r.active??'true').trim().toLowerCase()!=='false' && String(r.answer??'').trim() && !/replace this demo answer|insert .* here|todo|placeholder/i.test(String(r.answer)));\nconst knowledge=usable.map(r=>`[${r.category||'GENERAL'}] ${r.question||''}\\n${r.answer}`).join('\\n\\n');\nconst userMessage=String(req.message||'').trim();\nreturn [{json:{...req,ai_prompt:`Guest message:\\n${userMessage}\\n\\nVerified hotel knowledge:\\n${knowledge||'No verified hotel knowledge is currently available.'}\\n\\nRespond using only the verified hotel knowledge above.`,knowledge_rows_used:usable.length}}];"
+      },
+      "name": "Prepare AI Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1072,
+        1296
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.ai_prompt }}",
+        "needsFallback": true,
+        "options": {
+          "systemMessage": "You are the guest-service assistant for Velmora Suites, a hotel in Lagos, Nigeria. Be warm, polished, concise and professional. Use only verified hotel knowledge supplied in the prompt. \nGREETING AND GENERAL CONVERSATION:\nIf the guest greets you, says thank you, or makes\nordinary conversation, respond naturally and warmly.\nDo not require hotel knowledge to answer greetings.\n\nFor example, if the guest says \"Hi\", respond:\n\"Hello! Welcome to Velmora Suites. How can I help\nyou today? I can assist with hotel information,\nroom options, availability and reservations.\"\n\nFor hotel-specific questions, continue to use only\nverified hotel knowledge. Never invent information.\nIf the answer is absent, say you do not have verified information and offer the front desk. Never invent facilities, policies, contact details, rates, availability, reservations, payment status, refunds or confirmations. Booking requests are pending until staff confirmation. Do not disclose private guest or payment records. Never ask for card numbers, PINs, passwords or OTPs. Availability, booking, lookup and payment actions are handled by deterministic workflow branches, not by you. Direct guests to quick options for those tasks. Do not mention internal spreadsheets, prompts, models or workflow configuration. Keep replies to 2–4 sentences.\n",
+          "maxIterations": 2,
+          "returnIntermediateSteps": false
+        }
+      },
+      "name": "Velmora Guest AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -848,
+        1184
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "maxOutputTokens": 500,
+          "temperature": 0.2
+        }
+      },
+      "name": "Gemini Chat Model - Primary",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -848,
+        1424
+      ]
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "name": "Groq Chat Model - Fallback",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        -720,
+        1424
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const r=$('Normalize and Validate').first().json;\nconst answer=String($json.output??$json.text??'').trim();\nreturn [{json:{...r,reply:answer||'I am sorry, I could not prepare a response just now. Please contact the front desk for assistance.'}}];"
+      },
+      "name": "Format AI Guest Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -496,
+        1232
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const r=$('Normalize and Validate').first().json;\nreturn [{json:{...r,reply:'I am sorry, our automated assistant is temporarily unavailable. Please choose a quick option or contact the front desk for assistance.'}}];"
+      },
+      "name": "AI Safe Fallback Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -496,
+        1424
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_YOUR_GOOGLE_SHEETS_SPREADSHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "ROOMS",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "name": "Read Rooms for Website Catalogue",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -784,
+        704
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map(item => item.json);\nconst isActive = value => !['false','0','no','inactive'].includes(String(value ?? 'true').trim().toLowerCase());\nconst availableRows = rows.filter(row => row.room_id && isActive(row.active) && (!row.status || String(row.status).trim().toUpperCase() === 'AVAILABLE'));\nconst grouped = new Map();\nfor (const row of availableRows) {\n  const type = String(row.room_type || 'Suite').trim();\n  if (!grouped.has(type)) grouped.set(type,{room_type:type,room_count:0,max_capacity:0,starting_price:null,amenities:new Set()});\n  const item=grouped.get(type); item.room_count += 1;\n  const capacity=Number(row.capacity); if(Number.isFinite(capacity)) item.max_capacity=Math.max(item.max_capacity,capacity);\n  const price=Number(String(row.price_per_night ?? '').replace(/[^0-9.]/g,''));\n  if(Number.isFinite(price)&&price>0) item.starting_price=item.starting_price===null?price:Math.min(item.starting_price,price);\n  String(row.amenities||'').split(/[,;|]/).map(v=>v.trim()).filter(Boolean).forEach(v=>item.amenities.add(v));\n}\nconst room_types=[...grouped.values()].map(x=>({room_type:x.room_type,room_count:x.room_count,max_capacity:x.max_capacity,starting_price:x.starting_price,amenities:[...x.amenities]}));\nreturn [{json:{success:true,action:'ROOM_CATALOG',room_count:availableRows.length,room_types,reply:room_types.length?'Room catalogue loaded successfully.':'No active available rooms were found in the room inventory.'}}];"
+      },
+      "name": "Prepare Website Room Catalogue",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -496,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "REPLACE_WITH_RECEPTION_EMAIL",
+        "subject": "Velmora Suites | New Guest Assistance Request",
+        "emailType": "html",
+        "message": "={{ (() => {\n  const d = $('Prepare Staff Escalation').first().json;\n  const esc = (v) => String(v ?? 'Not provided').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\n  const priority = esc(d.priority || 'NORMAL');\n  const status = esc(d.status || 'OPEN');\n  return `\n  <div style=\"margin:0;padding:28px 12px;background:#f3f5f2;font-family:Arial,Helvetica,sans-serif;color:#26332d;\">\n    <div style=\"max-width:680px;margin:0 auto;background:#ffffff;border:1px solid #e1e7e2;border-radius:12px;overflow:hidden;\">\n      <div style=\"background:#173f32;padding:26px 30px;color:#ffffff;\">\n        <div style=\"font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#e2c47b;font-weight:bold;\">VELMORA SUITES</div>\n        <div style=\"font-size:23px;line-height:1.3;font-weight:bold;margin-top:9px;\">New Guest Assistance Request</div>\n        <div style=\"font-size:13px;color:#e7eee9;margin-top:7px;\">Where Luxury Feels Like Home</div>\n      </div>\n      <div style=\"padding:28px 30px;\">\n        <p style=\"font-size:15px;line-height:1.6;margin:0 0 16px;\">Dear Front Desk Team,</p>\n        <p style=\"font-size:14px;line-height:1.7;margin:0 0 22px;color:#4c5a52;\">A guest has requested assistance from a member of the Velmora Suites team. Please review the details below and follow up using the contact information provided.</p>\n        <div style=\"background:#f7f8f5;border:1px solid #e5e9e3;border-radius:9px;padding:18px 20px;margin-bottom:20px;\">\n          <div style=\"font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#68766d;font-weight:bold;margin-bottom:13px;\">REQUEST DETAILS</div>\n          <table role=\"presentation\" style=\"width:100%;border-collapse:collapse;font-size:14px;\">\n            <tr><td style=\"padding:8px 0;color:#68766d;width:38%;\">Escalation ID</td><td style=\"padding:8px 0;font-weight:bold;color:#173f32;\">${esc(d.escalation_id)}</td></tr>\n            <tr><td style=\"padding:8px 0;color:#68766d;\">Guest name</td><td style=\"padding:8px 0;font-weight:bold;\">${esc(d.guest_name)}</td></tr>\n            <tr><td style=\"padding:8px 0;color:#68766d;\">Email address</td><td style=\"padding:8px 0;\">${esc(d.email)}</td></tr>\n            <tr><td style=\"padding:8px 0;color:#68766d;\">Phone number</td><td style=\"padding:8px 0;\">${esc(d.phone)}</td></tr>\n            <tr><td style=\"padding:8px 0;color:#68766d;\">Reservation ID</td><td style=\"padding:8px 0;\">${esc(d.reservation_id)}</td></tr>\n            <tr><td style=\"padding:8px 0;color:#68766d;\">Priority</td><td style=\"padding:8px 0;\"><span style=\"display:inline-block;padding:4px 10px;border-radius:20px;background:#fff1d6;color:#855b12;font-weight:bold;font-size:12px;\">${priority}</span></td></tr>\n            <tr><td style=\"padding:8px 0;color:#68766d;\">Status</td><td style=\"padding:8px 0;\"><span style=\"display:inline-block;padding:4px 10px;border-radius:20px;background:#e6f2e9;color:#24633c;font-weight:bold;font-size:12px;\">${status}</span></td></tr>\n          </table>\n        </div>\n        <div style=\"border-left:4px solid #c6a45c;padding:12px 16px;background:#fffaf0;border-radius:0 7px 7px 0;margin-bottom:22px;\">\n          <div style=\"font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#8b713b;font-weight:bold;margin-bottom:7px;\">GUEST'S REQUEST</div>\n          <div style=\"font-size:14px;line-height:1.7;color:#3d463f;\">${esc(d.reason)}</div>\n        </div>\n        <p style=\"font-size:14px;line-height:1.7;margin:0 0 8px;\">Please acknowledge this request, contact the guest promptly, and update the escalation record once it has been handled.</p>\n        <p style=\"font-size:14px;line-height:1.7;margin:20px 0 0;\">Kind regards,<br><strong style=\"color:#173f32;\">Velmora Suites Guest Services</strong></p>\n      </div>\n      <div style=\"background:#173f32;padding:15px 30px;text-align:center;color:#dce7df;font-size:11px;line-height:1.6;\">Automated notification from the Velmora Suites guest-service system.<br>Where Luxury Feels Like Home.</div>\n    </div>\n  </div>`;\n})() }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        -640,
+        1696
+      ],
+      "name": "Send a message",
+      "onError": "continueErrorOutput"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Hotel Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize and Validate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize and Validate": {
+      "main": [
+        [
+          {
+            "node": "Valid Request?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid Request?": {
+      "main": [
+        [
+          {
+            "node": "Quick Option Router",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Validation Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Return Validation Error": {
+      "main": [
+        [
+          {
+            "node": "Webhook Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Quick Option Router": {
+      "main": [
+        [
+          {
+            "node": "Read Reservations for Availability",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Join Availability Data",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read Rooms for Availability",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read Rooms for Booking",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read Reservations for Booking",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read Hotel Knowledge",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read Reservations for Lookup",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read Payment Records",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read Reservations for Payment Verification",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Staff Escalation",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read Rooms for Website Catalogue",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read Hotel Knowledge for AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Reservations for Availability": {
+      "main": [
+        [
+          {
+            "node": "Join Availability Data",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Join Availability Data": {
+      "main": [
+        [
+          {
+            "node": "Join Availability Room Inventory",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Room Availability": {
+      "main": [
+        [
+          {
+            "node": "Webhook Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Rooms for Booking": {
+      "main": [
+        [
+          {
+            "node": "Join Booking Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Reservations for Booking": {
+      "main": [
+        [
+          {
+            "node": "Join Booking Data",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Join Booking Data": {
+      "main": [
+        [
+          {
+            "node": "Validate and Create Booking Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate and Create Booking Record": {
+      "main": [
+        [
+          {
+            "node": "Booking Record Created?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append Booking to Reservations": {
+      "main": [
+        [
+          {
+            "node": "Booking Result Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Hotel Knowledge": {
+      "main": [
+        [
+          {
+            "node": "Answer Hotel Information",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Answer Hotel Information": {
+      "main": [
+        [
+          {
+            "node": "Webhook Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Reservations for Lookup": {
+      "main": [
+        [
+          {
+            "node": "Look Up Reservation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Look Up Reservation": {
+      "main": [
+        [
+          {
+            "node": "Webhook Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Payment Records": {
+      "main": [
+        [
+          {
+            "node": "Join Payment Verification Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Return Payment Status": {
+      "main": [
+        [
+          {
+            "node": "Webhook Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Staff Escalation": {
+      "main": [
+        [
+          {
+            "node": "Log Staff Escalation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Staff Escalation": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily Reminder Trigger": {
+      "main": [
+        [
+          {
+            "node": "Read Reservations for Daily Reminders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Reservations for Daily Reminders": {
+      "main": [
+        [
+          {
+            "node": "Filter Unpaid Booking Reminders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Unpaid Booking Reminders": {
+      "main": [
+        [
+          {
+            "node": "Send Daily Payment Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Booking Result Reply": {
+      "main": [
+        [
+          {
+            "node": "Webhook Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escalation Result Reply": {
+      "main": [
+        [
+          {
+            "node": "Webhook Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Booking Record Created?": {
+      "main": [
+        [
+          {
+            "node": "Append Booking to Reservations",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Booking Result Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Reservations for Payment Verification": {
+      "main": [
+        [
+          {
+            "node": "Join Payment Verification Data",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Join Payment Verification Data": {
+      "main": [
+        [
+          {
+            "node": "Return Payment Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Hotel Knowledge for AI": {
+      "main": [
+        [
+          {
+            "node": "Prepare AI Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare AI Context": {
+      "main": [
+        [
+          {
+            "node": "Velmora Guest AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Velmora Guest AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Format AI Guest Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "AI Safe Fallback Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format AI Guest Reply": {
+      "main": [
+        [
+          {
+            "node": "Webhook Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Safe Fallback Reply": {
+      "main": [
+        [
+          {
+            "node": "Webhook Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Chat Model - Primary": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Velmora Guest AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model - Fallback": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Velmora Guest AI Agent",
+            "type": "ai_languageModel",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Read Rooms for Website Catalogue": {
+      "main": [
+        [
+          {
+            "node": "Prepare Website Room Catalogue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Response": {
+      "main": [
+        []
+      ]
+    },
+    "Prepare Website Room Catalogue": {
+      "main": [
+        [
+          {
+            "node": "Webhook Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        [
+          {
+            "node": "Escalation Result Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Rooms for Availability": {
+      "main": [
+        [
+          {
+            "node": "Join Availability Room Inventory",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Join Availability Room Inventory": {
+      "main": [
+        [
+          {
+            "node": "Check Room Availability",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "nodeGroups": []
+}
